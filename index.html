@@ -579,7 +579,7 @@ const SB=supabase.createClient(SB_URL,SB_CLE,{auth:{persistSession:true,autoRefr
 
 const ROLES={super_admin:'Super administrateur',admin_plateforme:'Administrateur plateforme',admin_agence:'Administrateur agence',user_agence:'Utilisateur agence',user_client:'Accès marque'};
 const GERE={super_admin:Object.keys(ROLES),admin_plateforme:['admin_agence','user_agence','user_client'],admin_agence:['admin_agence','user_agence','user_client']};
-const S={moi:null,clients:[],marques:[],client:null,periode:0,onglet:((location.hash.match(/^#(tableau|attention|publications|officiels|test|concurrents|rapports)\b/)||[])[1]||'tableau'),admin:'recap',adminMarque:null,modifie:false,filtres:{}};
+const S={moi:null,clients:[],marques:[],client:null,periode:24,onglet:((location.hash.match(/^#(tableau|attention|publications|officiels|test|concurrents|rapports)\b/)||[])[1]||'tableau'),admin:'recap',adminMarque:null,modifie:false,filtres:{}};
 // Image de marque : fixée dans le code source, jamais modifiable depuis la plateforme
 // Passages de collecte (heure UTC = heure d'Abidjan), fixés par la formule de l'agence
 // plateformes surveillées : recherche par mots-clés, comptes officiels et remontées de l'équipe
@@ -740,7 +740,7 @@ function libellePeriode(e=S){
 function periodeHTML(e=S,avecTout=false){
   const btn=(v,l)=>`<button type="button" data-p="${v}" aria-pressed="${String(e.periode)===String(v)}">${l}</button>`;
   const maintenant=new Date(),du=e.du||versLocal(new Date(maintenant-7*864e5)),au=e.au||versLocal(maintenant);
-  return `<div class="periode"><div class="segments" role="group" aria-label="Période">${btn(0,'Tout')}${btn(24,'24 h')}${btn(48,'48 h')}${btn(72,'72 h')}${btn('perso','Personnalisée')}</div>
+  return `<div class="periode"><div class="segments" role="group" aria-label="Période">${avecTout?btn(0,'Tout'):''}${btn(24,'24 h')}${btn(48,'48 h')}${btn(72,'72 h')}${btn('perso','Personnalisée')}</div>
     <div class="perso" ${e.periode==='perso'?'':'hidden'}><label class="small">Du<input type="datetime-local" data-d="du" value="${esc(du)}"></label><label class="small">Au<input type="datetime-local" data-d="au" value="${esc(au)}"></label><button type="button" class="btn" data-appliquer>Appliquer</button></div></div>`;
 }
 function brancherPeriode(racine,e,rappel){
