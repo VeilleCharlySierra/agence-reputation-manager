@@ -579,7 +579,7 @@ const SB=supabase.createClient(SB_URL,SB_CLE,{auth:{persistSession:true,autoRefr
 
 const ROLES={super_admin:'Super administrateur',admin_plateforme:'Administrateur plateforme',admin_agence:'Administrateur agence',user_agence:'Utilisateur agence',user_client:'Accès marque'};
 const GERE={super_admin:Object.keys(ROLES),admin_plateforme:['admin_agence','user_agence','user_client'],admin_agence:['admin_agence','user_agence','user_client']};
-const S={moi:null,clients:[],marques:[],client:null,periode:0,onglet:((location.hash.match(/^#(tableau|attention|publications|officiels|concurrents|rapports)\b/)||[])[1]||'tableau'),admin:'recap',adminMarque:null,modifie:false,filtres:{}};
+const S={moi:null,clients:[],marques:[],client:null,periode:0,onglet:((location.hash.match(/^#(tableau|attention|publications|officiels|test|concurrents|rapports)\b/)||[])[1]||'tableau'),admin:'recap',adminMarque:null,modifie:false,filtres:{}};
 // Image de marque : fixée dans le code source, jamais modifiable depuis la plateforme
 // Passages de collecte (heure UTC = heure d'Abidjan), fixés par la formule de l'agence
 // plateformes surveillées : recherche par mots-clés, comptes officiels et remontées de l'équipe
@@ -704,7 +704,7 @@ $('#b-compte').addEventListener('click',()=>{S.moi.doit_changer_mdp=true;$('#m-1
 
 // ===== Onglets =====
 function construireOnglets(){
-  const o=[['tableau','Tableau de bord'],['attention','Points d’attention'],['publications','Publications'],['officiels','Canaux officiels'],['concurrents','Concurrents'],['rapports','Rapports']];
+  const o=[['tableau','Tableau de bord'],['attention','Points d’attention'],['publications','Publications'],['officiels','Canaux officiels'],['test','Test'],['concurrents','Concurrents'],['rapports','Rapports']];
   if(estAdmin())o.push(['admin','Administration']);
   $('#onglets').innerHTML=o.map(([k,l])=>`<button role="tab" data-o="${k}" aria-selected="${k===S.onglet}">${l}<span class="compteur" id="n-${k}" hidden></span></button>`).join('');
   $('#onglets').querySelectorAll('button').forEach(b=>b.onclick=()=>ouvrir(b.dataset.o));
@@ -720,7 +720,7 @@ function ouvrir(k){
   if(!estAdmin()&&k==='admin')k='tableau';
   S.onglet=k;$('#onglets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.o===k));
   $('#onglets').querySelector(`[data-o="${k}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
-  ({tableau:vueTableau,attention:()=>vueListe('attention'),suivies:()=>vueListe('attention'),publications:()=>vueListe('publications'),officiels:()=>vueListe('officiels'),concurrents:vueConcurrents,rapports:vueRapports,admin:vueAdmin}[k]||vueTableau)();
+  ({tableau:vueTableau,attention:()=>vueListe('attention'),suivies:()=>vueListe('attention'),publications:()=>vueListe('publications'),officiels:()=>vueListe('officiels'),test:()=>vueListe('test'),concurrents:vueConcurrents,rapports:vueRapports,admin:vueAdmin}[k]||vueTableau)();
 }
 // ---- Période : 24 h, 48 h, 72 h, ou dates choisies (et « Tout » pour les points d'attention et les publications suivies) ----
 // etat : {periode: 24|48|72|0|'perso', du, au}
@@ -795,7 +795,7 @@ async function vueTableau(){
   if(!S.client){c.innerHTML=`<section class="vue"><div class="vide">Aucune marque suivie pour l'instant.${estAdmin()?'<br>Créez une marque dans <a href="#" id="va-admin">Administration › Création de marque</a>.':''}</div></section>`;
     const va=$('#va-admin');if(va)va.onclick=e=>{e.preventDefault();S.admin='creation';ouvrir('admin')};return}
   c.innerHTML='<section class="vue"><p class="muted">Chargement…</p></section>';
-  const bt=bornes();
+  const bt=bornes()||{debut:new Date(Date.now()-72*36e5),fin:new Date()};
   const [pp,att,suiv]=await Promise.all([
     // mêmes règles que les listes : publications visibles (non archivées), datées par leur date de publication sur la période
     filtreClient(SB.from('publications').select('id,categorie,sentiment,jaime,com,part,vues,plateforme,theme,lieu,texte,titre,auteur,lien,remontee_le,publiee_le').eq('type','remontee').is('archive_le',null)
@@ -838,12 +838,14 @@ async function vueTableau(){
 }
 
 // ===== Listes de publications =====
+const limite72=()=>new Date(Date.now()-72*36e5).toISOString();
 const VUES={
   attention:{titre:'Points d’attention',q:q=>q.in('categorie',['attention','suivie']).neq('type','concurrent').order('epingle',{ascending:false}).order('attention_depuis',{ascending:false,nullsFirst:false}),vide:'Aucune publication sous surveillance.'},
   suivies:{titre:'Publications suivies',q:q=>q.eq('categorie','suivie').neq('type','concurrent').order('suivie_le',{ascending:false}),vide:'Aucune publication suivie. Utilisez « Suivre » sur une publication pour relever ses statistiques à chaque mise à jour.'},
-  publications:{titre:'Publications',periode:true,note:'Les publications suivies et les points d’attention n’y figurent plus : ils sont dans leur onglet. Les publications ordinaires restent 72 h.',q:q=>q.eq('categorie','publication').eq('type','remontee').order('remontee_le',{ascending:false}),vide:'Aucune publication pour l’instant.'},
+  publications:{titre:'Publications',periode:true,note:'Les publications suivies et les points d’attention n’y figurent plus : ils sont dans leur onglet. Les publications ordinaires restent 72 h.',q:q=>q.eq('categorie','publication').eq('type','remontee').gte('publiee_le',limite72()).order('remontee_le',{ascending:false}),vide:'Aucune publication pour l’instant.'},
   concurrents:{titre:'Concurrents',periode:true,q:q=>q.eq('type','concurrent').order('publiee_le',{ascending:false}),vide:'Aucune publication de concurrent pour l’instant. Les pages officielles des concurrents se déclarent avec chaque marque, dans Administration.'},
-  officiels:{titre:'Canaux officiels',periode:true,q:q=>q.eq('type','officiel').order('publiee_le',{ascending:false}),vide:'Aucune publication des canaux officiels pour l’instant.'}
+  officiels:{titre:'Canaux officiels',periode:true,q:q=>q.eq('type','officiel').gte('publiee_le',limite72()).order('publiee_le',{ascending:false}),vide:'Aucune publication des canaux officiels pour l’instant.'},
+  test:{titre:'Test',note:'Publications de plus de 72 heures, réunies ici pour la démonstration.',q:q=>q.in('type',['remontee','officiel']).lt('publiee_le',limite72()).order('publiee_le',{ascending:false}),vide:'Aucune publication de plus de 72 heures.'}
 };
 async function vueListe(k,cible){
   const v=VUES[k],c=cible||$('#contenu'),f=S.filtres[k]||(S.filtres[k]={theme:'',sens:'',pf:'',inter:'',tri:'recentes',q:'',marque:'',periode:0});
@@ -1125,7 +1127,7 @@ async function admGroupes(){
 async function admRecap(){
   const z=$('#admin-corps');z.innerHTML='<p class="muted">Chargement…</p>';
   await chargerReferentiel();
-  const bt=bornes(),duree=bt.fin-bt.debut,debut=bt.debut.toISOString(),finP=bt.fin.toISOString(),avant=new Date(bt.debut-duree).toISOString();
+  const bt=bornes()||{debut:new Date(Date.now()-72*36e5),fin:new Date()},duree=bt.fin-bt.debut,debut=bt.debut.toISOString(),finP=bt.fin.toISOString(),avant=new Date(bt.debut-duree).toISOString();
   const [pp,att,suiv,rap]=await Promise.all([
     SB.from('publications').select('client_id,sentiment,jaime,com,part,remontee_le,publiee_le,theme').eq('type','remontee').is('archive_le',null)
       .gte('publiee_le',avant).lt('publiee_le',finP).limit(5000),
