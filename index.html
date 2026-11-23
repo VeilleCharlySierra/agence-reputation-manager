@@ -579,7 +579,7 @@ const SB=supabase.createClient(SB_URL,SB_CLE,{auth:{persistSession:true,autoRefr
 
 const ROLES={super_admin:'Super administrateur',admin_plateforme:'Administrateur plateforme',admin_agence:'Administrateur agence',user_agence:'Utilisateur agence',user_client:'Accès marque'};
 const GERE={super_admin:Object.keys(ROLES),admin_plateforme:['admin_agence','user_agence','user_client'],admin_agence:['admin_agence','user_agence','user_client']};
-const S={moi:null,clients:[],marques:[],client:null,periode:24,onglet:((location.hash.match(/^#(tableau|attention|publications|officiels|test|concurrents|rapports)\b/)||[])[1]||'tableau'),admin:'recap',adminMarque:null,modifie:false,filtres:{}};
+const S={moi:null,clients:[],marques:[],client:null,periode:24,onglet:((location.hash.match(/^#(tableau|attention|publications|officiels|concurrents|rapports)\b/)||[])[1]||'tableau'),admin:'recap',adminMarque:null,modifie:false,filtres:{}};
 // Image de marque : fixée dans le code source, jamais modifiable depuis la plateforme
 // Passages de collecte (heure UTC = heure d'Abidjan), fixés par la formule de l'agence
 // plateformes surveillées : recherche par mots-clés, comptes officiels et remontées de l'équipe
@@ -704,7 +704,7 @@ $('#b-compte').addEventListener('click',()=>{S.moi.doit_changer_mdp=true;$('#m-1
 
 // ===== Onglets =====
 function construireOnglets(){
-  const o=[['tableau','Tableau de bord'],['attention','Points d’attention'],['publications','Publications'],['officiels','Canaux officiels'],['test','Test'],['concurrents','Concurrents'],['rapports','Rapports']];
+  const o=[['tableau','Tableau de bord'],['attention','Points d’attention'],['publications','Publications'],['officiels','Canaux officiels'],['concurrents','Concurrents'],['rapports','Rapports']];
   if(estAdmin())o.push(['admin','Administration']);
   $('#onglets').innerHTML=o.map(([k,l])=>`<button role="tab" data-o="${k}" aria-selected="${k===S.onglet}">${l}<span class="compteur" id="n-${k}" hidden></span></button>`).join('');
   $('#onglets').querySelectorAll('button').forEach(b=>b.onclick=()=>ouvrir(b.dataset.o));
@@ -720,13 +720,14 @@ function ouvrir(k){
   if(!estAdmin()&&k==='admin')k='tableau';
   S.onglet=k;$('#onglets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.o===k));
   $('#onglets').querySelector(`[data-o="${k}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
-  ({tableau:vueTableau,attention:()=>vueListe('attention'),suivies:()=>vueListe('attention'),publications:()=>vueListe('publications'),officiels:()=>vueListe('officiels'),test:()=>vueListe('test'),concurrents:vueConcurrents,rapports:vueRapports,admin:vueAdmin}[k]||vueTableau)();
+  ({tableau:vueTableau,attention:()=>vueListe('attention'),suivies:()=>vueListe('attention'),publications:()=>vueListe('publications'),officiels:()=>vueListe('officiels'),concurrents:vueConcurrents,rapports:vueRapports,admin:vueAdmin}[k]||vueTableau)();
 }
 // ---- Période : 24 h, 48 h, 72 h, ou dates choisies (et « Tout » pour les points d'attention et les publications suivies) ----
 // etat : {periode: 24|48|72|0|'perso', du, au}
 function bornes(e=S){
   if(e.periode==='perso'&&e.du&&e.au)return {debut:new Date(e.du),fin:new Date(e.au)};
   if(!e.periode)return null;
+  if(e.periode==='test')return {debut:new Date('2000-01-01'),fin:new Date(Date.now()-72*36e5)};   // spécial test : publications de plus de 72 heures
   // onglets exclusifs : 24 h = dernières 24 heures, 48 h = de 24 à 48 heures, 72 h = de 48 à 72 heures ;
   // une publication n'apparaît que dans un seul onglet
   const p=Number(e.periode),maintenant=Date.now();
@@ -735,12 +736,13 @@ function bornes(e=S){
 function libellePeriode(e=S){
   const b=bornes(e);if(!b)return 'toutes périodes';
   if(e.periode==='perso'){const f=d=>d.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});return `du ${f(b.debut)} au ${f(b.fin)}`}
+  if(e.periode==='test')return 'spécial test (plus de 72 heures)';
   return Number(e.periode)===24?'dernières 24 heures':`publiées il y a ${Number(e.periode)-24} à ${e.periode} heures`;
 }
 function periodeHTML(e=S,avecTout=false){
   const btn=(v,l)=>`<button type="button" data-p="${v}" aria-pressed="${String(e.periode)===String(v)}">${l}</button>`;
   const maintenant=new Date(),du=e.du||versLocal(new Date(maintenant-7*864e5)),au=e.au||versLocal(maintenant);
-  return `<div class="periode"><div class="segments" role="group" aria-label="Période">${avecTout?btn(0,'Tout'):''}${btn(24,'24 h')}${btn(48,'48 h')}${btn(72,'72 h')}${btn('perso','Personnalisée')}</div>
+  return `<div class="periode"><div class="segments" role="group" aria-label="Période">${avecTout?btn(0,'Tout'):''}${btn(24,'24 h')}${btn(48,'48 h')}${btn(72,'72 h')}${avecTout?'':btn('test','Spécial test')}${btn('perso','Personnalisée')}</div>
     <div class="perso" ${e.periode==='perso'?'':'hidden'}><label class="small">Du<input type="datetime-local" data-d="du" value="${esc(du)}"></label><label class="small">Au<input type="datetime-local" data-d="au" value="${esc(au)}"></label><button type="button" class="btn" data-appliquer>Appliquer</button></div></div>`;
 }
 function brancherPeriode(racine,e,rappel){
@@ -748,7 +750,7 @@ function brancherPeriode(racine,e,rappel){
   z.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
     z.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));
     if(b.dataset.p==='perso'){z.querySelector('.perso').hidden=false;z.querySelector('[data-d=du]').focus();return}
-    z.querySelector('.perso').hidden=true;e.periode=Number(b.dataset.p);rappel()});
+    z.querySelector('.perso').hidden=true;e.periode=b.dataset.p==='test'?'test':Number(b.dataset.p);rappel()});
   z.querySelector('[data-appliquer]').onclick=()=>{
     const du=z.querySelector('[data-d=du]').value,au=z.querySelector('[data-d=au]').value;
     if(!du||!au||new Date(du)>=new Date(au))return toast('Vérifiez les dates : le début doit précéder la fin.',true);
@@ -838,14 +840,12 @@ async function vueTableau(){
 }
 
 // ===== Listes de publications =====
-const limite72=()=>new Date(Date.now()-72*36e5).toISOString();
 const VUES={
   attention:{titre:'Points d’attention',q:q=>q.in('categorie',['attention','suivie']).neq('type','concurrent').order('epingle',{ascending:false}).order('attention_depuis',{ascending:false,nullsFirst:false}),vide:'Aucune publication sous surveillance.'},
   suivies:{titre:'Publications suivies',q:q=>q.eq('categorie','suivie').neq('type','concurrent').order('suivie_le',{ascending:false}),vide:'Aucune publication suivie. Utilisez « Suivre » sur une publication pour relever ses statistiques à chaque mise à jour.'},
-  publications:{titre:'Publications',periode:true,note:'Les publications suivies et les points d’attention n’y figurent plus : ils sont dans leur onglet. Les publications ordinaires restent 72 h.',q:q=>q.eq('categorie','publication').eq('type','remontee').gte('publiee_le',limite72()).order('remontee_le',{ascending:false}),vide:'Aucune publication pour l’instant.'},
+  publications:{titre:'Publications',periode:true,note:'Les publications suivies et les points d’attention n’y figurent plus : ils sont dans leur onglet. Les publications ordinaires restent 72 h.',q:q=>q.eq('categorie','publication').eq('type','remontee').order('remontee_le',{ascending:false}),vide:'Aucune publication pour l’instant.'},
   concurrents:{titre:'Concurrents',periode:true,q:q=>q.eq('type','concurrent').order('publiee_le',{ascending:false}),vide:'Aucune publication de concurrent pour l’instant. Les pages officielles des concurrents se déclarent avec chaque marque, dans Administration.'},
-  officiels:{titre:'Canaux officiels',periode:true,q:q=>q.eq('type','officiel').gte('publiee_le',limite72()).order('publiee_le',{ascending:false}),vide:'Aucune publication des canaux officiels pour l’instant.'},
-  test:{titre:'Test',note:'Publications de plus de 72 heures, réunies ici pour la démonstration.',q:q=>q.in('type',['remontee','officiel']).lt('publiee_le',limite72()).order('publiee_le',{ascending:false}),vide:'Aucune publication de plus de 72 heures.'}
+  officiels:{titre:'Canaux officiels',periode:true,q:q=>q.eq('type','officiel').order('publiee_le',{ascending:false}),vide:'Aucune publication des canaux officiels pour l’instant.'}
 };
 async function vueListe(k,cible){
   const v=VUES[k],c=cible||$('#contenu'),f=S.filtres[k]||(S.filtres[k]={theme:'',sens:'',pf:'',inter:'',tri:'recentes',q:'',marque:'',periode:0});
