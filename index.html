@@ -14,7 +14,7 @@
 <style>
 /* Mise en page : bandeau de marque, barre d'onglets, colonne de travail unique ; couleurs fournies par les paramètres de la plateforme */
 :root{
-  --accent:#C6DD1F;            /* couleur principale de l'agence (paramètres) */
+  --accent:#D4A017;            /* couleur principale de l'agence (paramètres) */
   --bg:#111111;                /* fond de l'agence (paramètres) */
   --panel:color-mix(in srgb,var(--bg) 88%,#ffffff 12%);
   --panel2:color-mix(in srgb,var(--bg) 80%,#ffffff 20%);
@@ -498,7 +498,7 @@ body.rapport-ouvert{overflow:hidden}
 .r-doc.export .deux{grid-template-columns:1.4fr 1fr!important}.r-doc.export .deux.egal,.deux.egal{grid-template-columns:1fr 1fr!important}.r-doc.export .r-pubs{grid-template-columns:1fr 1fr!important}
 .r-doc.export .page.six .r-pubs{grid-template-rows:repeat(3,minmax(0,1fr))!important}.r-doc.export .c-bande dl{grid-template-columns:1fr 1fr!important}
 .r-doc.export .r-att-corps{grid-template-columns:auto 1fr!important}.r-doc.export .r-att-capture{width:62mm!important}
-.r-doc.export .nuage span.fort{background:linear-gradient(transparent 62%,rgba(198,221,31,.7) 62%)}
+.r-doc.export .nuage span.fort{background:linear-gradient(transparent 62%,rgba(212,160,23,.7) 62%)}
 @media print{
   @page{size:A4;margin:0}
   html,body{background:#fff!important}
@@ -585,7 +585,7 @@ const S={moi:null,clients:[],marques:[],client:null,periode:24,onglet:((location
 // plateformes surveillées : recherche par mots-clés, comptes officiels et remontées de l'équipe
 const PLATEFORMES=['Facebook','X','TikTok','YouTube','Instagram','LinkedIn','Telegram','Web'];
 const PASSAGES=['02:35','05:35','08:35','11:35','14:35','17:35','20:35','23:35'];
-const IMAGE={nom_plateforme:'Totem Reputation Manager',nom_agence:'Totem Experience',couleur_principale:'#C6DD1F',couleur_fond:'#111111',logo_url:'img/logo-totem.png',motif_url:'img/motif-tx.png'};
+const IMAGE={nom_plateforme:'Caauri Reputation Manager',nom_agence:'CAAURI Consulting',couleur_principale:'#D4A017',couleur_fond:'#111111',logo_url:'img/logo-caauri.png',motif_url:'img/motif-caauri.png'};
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -604,7 +604,7 @@ function appliquerMarque(p){
   if(/^#[0-9a-f]{6}$/i.test(p.couleur_principale||''))r.setProperty('--accent',p.couleur_principale);
   if(/^#[0-9a-f]{6}$/i.test(p.couleur_fond||''))r.setProperty('--bg',p.couleur_fond);
   // texte sur la couleur principale : noir ou blanc selon sa clarté
-  const h=(p.couleur_principale||'#C6DD1F').slice(1),l=(parseInt(h.slice(0,2),16)*299+parseInt(h.slice(2,4),16)*587+parseInt(h.slice(4,6),16)*114)/1000;
+  const h=(p.couleur_principale||'#D4A017').slice(1),l=(parseInt(h.slice(0,2),16)*299+parseInt(h.slice(2,4),16)*587+parseInt(h.slice(4,6),16)*114)/1000;
   r.setProperty('--on-accent',l>140?'#111111':'#FFFFFF');
   document.title=p.nom_plateforme||'Reputation Manager';
   for(const id of ['c-titre','h-titre'])$('#'+id).textContent=p.nom_plateforme||'Reputation Manager';
