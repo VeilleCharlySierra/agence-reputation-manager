@@ -542,7 +542,7 @@ body.rapport-ouvert{overflow:hidden}
       <label>Nouveau mot de passe<input type="password" id="m-1" autocomplete="new-password"></label>
       <label>Confirmer<input type="password" id="m-2" autocomplete="new-password"></label>
       <div class="erreur" id="m-erreur" role="alert"></div>
-      <button class="btn" type="submit">Enregistrer et continuer</button>
+      <button class="btn" type="submit">Enregistrer le mot de passe</button>
     </form>
   </div>
 </div>
@@ -697,7 +697,11 @@ $('#f-mdp').addEventListener('submit',async e=>{
   if(a!==b)return $('#m-erreur').textContent='Les deux saisies ne sont pas identiques.';
   const {error}=await SB.auth.updateUser({password:a});
   if(error)return $('#m-erreur').textContent='Enregistrement impossible : '+error.message;
-  await SB.rpc('compte_change_mdp');toast('Mot de passe enregistré');await chargerProfil();
+  await SB.rpc('compte_change_mdp');
+  // le lien de connexion mène au panneau de connexion : après le choix du mot de passe, on se connecte avec ce mot de passe
+  const courriel=S.moi?.email||'';await SB.auth.signOut();S.moi=null;afficher('connexion');
+  const ch=document.querySelector('#ecran-connexion input[type=email]');if(ch)ch.value=courriel;
+  $('#c-erreur').textContent='';toast('Mot de passe enregistré. Connectez-vous avec votre adresse et ce mot de passe.');
 });
 $('#b-sortir').addEventListener('click',async()=>{await SB.auth.signOut();S.moi=null;afficher('connexion')});
 $('#b-compte').addEventListener('click',()=>{S.moi.doit_changer_mdp=true;$('#m-1').value=$('#m-2').value='';$('#m-erreur').textContent='';afficher('mdp')});
