@@ -538,9 +538,11 @@ body.rapport-ouvert{overflow:hidden}
     <div class="filigrane" aria-hidden="true"><i class="halo"></i><i class="grappe g1"></i><i class="grappe g2"></i><i class="geant s1"></i><i class="geant s2"></i><i class="s3"></i><i class="s4"></i></div>
     <form class="carte-connexion" id="f-mdp" novalidate>
       <h1>Choisissez votre mot de passe</h1><div class="trait"></div>
-      <p class="muted small">Choisissez votre mot de passe : au moins 8 caractères, dont un chiffre, une majuscule et un caractère spécial (par exemple ! ? @ # %). Il vous servira à chaque connexion.</p>
+      <p class="muted small">Choisissez votre mot de passe : au moins 8 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial (par exemple ! ? @ # %), sans espace. Il vous servira à chaque connexion.</p>
+      <input type="email" id="m-email" autocomplete="username" hidden readonly>
       <label>Nouveau mot de passe<input type="password" id="m-1" autocomplete="new-password"></label>
       <label>Confirmer<input type="password" id="m-2" autocomplete="new-password"></label>
+      <label class="small" style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" id="m-voir" style="width:auto"> Afficher le mot de passe</label>
       <div class="erreur" id="m-erreur" role="alert"></div>
       <button class="btn" type="submit">Enregistrer le mot de passe</button>
     </form>
@@ -631,7 +633,7 @@ async function chargerProfil(){
   const {data:u}=await SB.from('utilisateurs').select('*').eq('email',(user?.email||'').toLowerCase()).maybeSingle();
   if(!u||!u.actif){await SB.auth.signOut();afficher('connexion');$('#c-erreur').textContent="Ce compte n'a pas accès à la plateforme. Contactez votre administrateur.";return}
   S.moi=u;
-  if(u.doit_changer_mdp)return afficher('mdp');
+  if(u.doit_changer_mdp){$('#m-email').value=u.email||'';return afficher('mdp')}
   await chargerReferentiel();
   afficher('app');
   $('#h-moi').textContent=(u.nom||u.email)+' · '+ROLES[u.role];
@@ -678,7 +680,7 @@ $('#f-connexion').addEventListener('submit',async e=>{
   e.preventDefault();$('#c-erreur').textContent='';$('#c-btn').disabled=true;
   const {error}=await SB.auth.signInWithPassword({email:$('#c-email').value.trim().toLowerCase(),password:$('#c-mdp').value});
   $('#c-btn').disabled=false;
-  if(error){$('#c-erreur').textContent='Adresse ou mot de passe incorrect.';return}
+  if(error){$('#c-erreur').textContent='Adresse ou mot de passe incorrect. Si votre navigateur a rempli le mot de passe tout seul, effacez-le et tapez-le vous-même.';return}
   await chargerProfil();
 });
 // lien de connexion envoyé par e-mail, seulement aux adresses autorisées (aucun compte n'est créé ici)
@@ -693,16 +695,22 @@ $('#c-lien').addEventListener('click',async()=>{
 });
 $('#f-mdp').addEventListener('submit',async e=>{
   e.preventDefault();const a=$('#m-1').value,b=$('#m-2').value;
-  if(a.length<8||!/[0-9]/.test(a)||!/[A-Z]/.test(a)||!/[^A-Za-z0-9]/.test(a))return $('#m-erreur').textContent='Au moins 8 caractères, dont un chiffre, une majuscule et un caractère spécial.';
+  if(a.length<8||/\s/.test(a)||!/[0-9]/.test(a)||!/[a-z]/.test(a)||!/[A-Z]/.test(a)||!/[^A-Za-z0-9]/.test(a))return $('#m-erreur').textContent='Au moins 8 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial, sans espace.';
   if(a!==b)return $('#m-erreur').textContent='Les deux saisies ne sont pas identiques.';
+  const courriel=(S.moi?.email||(await SB.auth.getUser()).data?.user?.email||'').toLowerCase();
+  $('#m-erreur').textContent='';
   const {error}=await SB.auth.updateUser({password:a});
   if(error)return $('#m-erreur').textContent='Enregistrement impossible : '+error.message;
+  // contrôle : le nouveau mot de passe doit ouvrir le compte avant qu'on renvoie la personne au panneau de connexion
+  const essai=await SB.auth.signInWithPassword({email:courriel,password:a});
+  if(essai.error)return $('#m-erreur').textContent='Le mot de passe n’a pas pu être vérifié. Redemandez un lien de connexion et recommencez.';
   await SB.rpc('compte_change_mdp');
   // le lien de connexion mène au panneau de connexion : après le choix du mot de passe, on se connecte avec ce mot de passe
-  const courriel=S.moi?.email||'';await SB.auth.signOut();S.moi=null;afficher('connexion');
-  const ch=document.querySelector('#ecran-connexion input[type=email]');if(ch)ch.value=courriel;
-  $('#c-erreur').textContent='';toast('Mot de passe enregistré. Connectez-vous avec votre adresse et ce mot de passe.');
+  await SB.auth.signOut();S.moi=null;$('#m-1').value=$('#m-2').value='';afficher('connexion');
+  $('#c-email').value=courriel;$('#c-mdp').value='';$('#c-mdp').focus();
+  $('#c-erreur').textContent='Mot de passe enregistré. Tapez maintenant le mot de passe que vous venez de choisir.';
 });
+$('#m-voir').addEventListener('change',e=>{for(const id of ['#m-1','#m-2'])$(id).type=e.target.checked?'text':'password'});
 $('#b-sortir').addEventListener('click',async()=>{await SB.auth.signOut();S.moi=null;afficher('connexion')});
 $('#b-compte').addEventListener('click',()=>{S.moi.doit_changer_mdp=true;$('#m-1').value=$('#m-2').value='';$('#m-erreur').textContent='';afficher('mdp')});
 
