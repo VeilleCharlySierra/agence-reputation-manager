@@ -1599,7 +1599,9 @@ async function fonctionComptes(corps){
 }
 // lien de connexion à usage unique (première connexion ou renouvellement) : envoyé par e-mail si possible, sinon à transmettre
 function montrerLien(el,email,j){
-  el.innerHTML=`<div class="bloc" style="background:var(--bg)"><div class="small">Lien de connexion de <b>${esc(email)}</b> ${j.envoye?'(envoyé aussi par e-mail)':'(à lui transmettre : l’envoi par e-mail n’a pas abouti)'} ; il ne sert qu’une fois. À l’arrivée, la personne choisit son mot de passe si elle n’en a pas encore.</div><div class="row"><div class="mdp" style="word-break:break-all;max-width:100%">${esc(j.lien||'')}</div><button class="btn sec" type="button">Copier</button></div></div>`;
+  // e-mail parti : aucun lien affiché (un second lien annulerait celui de l'e-mail) ; sinon lien à transmettre à la main
+  if(j.envoye){el.innerHTML=`<div class="bloc" style="background:var(--bg)"><div class="small">Un lien de connexion vient d’être envoyé par e-mail à <b>${esc(email)}</b> (pensez aux courriers indésirables). Il ne sert qu’une fois : ne redemandez pas de lien avant qu’il l’ait utilisé, chaque nouveau lien annule le précédent. À l’arrivée, la personne choisit son mot de passe.</div></div>`;return}
+  el.innerHTML=`<div class="bloc" style="background:var(--bg)"><div class="small">L’e-mail n’a pas pu partir : transmettez ce lien à <b>${esc(email)}</b> par message privé, sans l’ouvrir vous-même. Il ne sert qu’une fois et chaque nouveau lien annule le précédent. À l’arrivée, la personne choisit son mot de passe.</div><div class="row"><div class="mdp" style="word-break:break-all;max-width:100%">${esc(j.lien||'')}</div><button class="btn sec" type="button">Copier</button></div></div>`;
   el.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(j.lien);toast('Copié')}catch{toast('Sélectionnez le lien pour le copier.')}};
 }
 async function vueComptes(){
